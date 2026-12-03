@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Build Pro CV APK
 
 on:
   workflow_dispatch:
@@ -18,7 +18,25 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Create Native Android WebView App
+      - name: Generate Custom App Icon
+        run: |
+          python3 -c '
+          import os, subprocess
+          subprocess.run(["pip", "install", "pillow"], check=True)
+          from PIL import Image, ImageDraw
+          for folder, size in [("mipmap-mdpi", 48), ("mipmap-hdpi", 72), ("mipmap-xhdpi", 96), ("mipmap-xxhdpi", 144), ("mipmap-xxxhdpi", 192)]:
+              os.makedirs(f"app/src/main/res/{folder}", exist_ok=True)
+              img = Image.new("RGBA", (size, size), (15, 23, 42, 255))
+              draw = ImageDraw.Draw(img)
+              pad = int(size * 0.12)
+              draw.rounded_rectangle([pad, pad, size-pad, size-pad], radius=int(size*0.22), fill=(15, 118, 110, 255))
+              inner = int(size * 0.25)
+              draw.rounded_rectangle([inner, inner, size-inner, size-inner], radius=int(size*0.12), outline=(255, 255, 255, 255), width=max(2, size//24))
+              img.save(f"app/src/main/res/{folder}/ic_launcher.png")
+              img.save(f"app/src/main/res/{folder}/ic_launcher_round.png")
+          '
+
+      - name: Create Android Project & Bundle HTML
         run: |
           mkdir -p app/src/main/java/com/alkaq/procv
           mkdir -p app/src/main/assets
@@ -65,13 +83,8 @@ jobs:
                   applicationId "com.alkaq.procv"
                   minSdk 24
                   targetSdk 34
-                  versionCode 1
-                  versionName "1.0"
-              }
-              buildTypes {
-                  release {
-                      minifyEnabled false
-                  }
+                  versionCode 2
+                  versionName "2.0"
               }
               compileOptions {
                   sourceCompatibility JavaVersion.VERSION_17
@@ -88,6 +101,8 @@ jobs:
               <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
               <application
                   android:label="صانع السيرة الذاتية"
+                  android:icon="@mipmap/ic_launcher"
+                  android:roundIcon="@mipmap/ic_launcher_round"
                   android:usesCleartextTraffic="true"
                   android:theme="@android:style/Theme.NoTitleBar">
                   <activity
@@ -137,8 +152,11 @@ jobs:
                   WebSettings settings = webView.getSettings();
                   settings.setJavaScriptEnabled(true);
                   settings.setDomStorageEnabled(true);
+                  settings.setDatabaseEnabled(true);
                   settings.setAllowFileAccess(true);
                   settings.setAllowContentAccess(true);
+                  settings.setAllowFileAccessFromFileURLs(true);
+                  settings.setAllowUniversalAccessFromFileURLs(true);
 
                   webView.addJavascriptInterface(new Object() {
                       @JavascriptInterface
@@ -153,9 +171,9 @@ jobs:
                               FileOutputStream fos = new FileOutputStream(file);
                               fos.write(bytes);
                               fos.close();
-                              runOnUiThread(() -> Toast.makeText(MainActivity.this, "تم حفظ الملف في التنزيلات: " + safeName, Toast.LENGTH_LONG).show());
+                              runOnUiThread(() -> Toast.makeText(MainActivity.this, "تم حفظ السيرة الذاتية في التنزيلات: " + safeName, Toast.LENGTH_LONG).show());
                           } catch (Exception e) {
-                              runOnUiThread(() -> Toast.makeText(MainActivity.this, "خطأ في حفظ PDF: " + e.getMessage(), Toast.LENGTH_LONG).show());
+                              runOnUiThread(() -> Toast.makeText(MainActivity.this, "خطأ في حفظ الملف: " + e.getMessage(), Toast.LENGTH_LONG).show());
                           }
                       }
                   }, "AndroidBridge");
