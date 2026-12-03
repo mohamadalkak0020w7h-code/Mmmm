@@ -8,7 +8,6 @@ on:
 jobs:
   build-apk:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -30,74 +29,16 @@ jobs:
       - name: Prepare Web Assets
         run: |
           mkdir -p www
-          cp pro-cv.html www/index.html
+          if [ -f "pro-cv.html" ]; then cp pro-cv.html www/index.html; else cp index.html www/index.html; fi
           cp manifest.json www/manifest.json || true
           cp sw.js www/sw.js || true
 
-      - name: Initialize Capacitor Android Project
+      - name: Build Capacitor Android Project
         run: |
           npm init -y
           npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
-          npx cap init "صانع السيرة الذاتية" "com.alkaq.procv" --web-dir www
+          npx cap init "Pro CV Maker" "com.alkaq.procv" --web-dir www
           npx cap add android
-
-      - name: Configure WebView Permissions for PDF & External Links
-        run: |
-          MAIN_ACT=$(find android/app/src/main/java -name "MainActivity.java")
-          cat << 'EOF' > "$MAIN_ACT"
-          package com.alkaq.procv;
-
-          import android.os.Bundle;
-          import android.webkit.DownloadListener;
-          import android.webkit.WebSettings;
-          import android.webkit.WebView;
-          import android.content.Intent;
-          import android.net.Uri;
-          import android.os.Environment;
-          import android.util.Base64;
-          import android.widget.Toast;
-          import com.getcapacitor.BridgeActivity;
-          import java.io.File;
-          import java.io.FileOutputStream;
-
-          public class MainActivity extends BridgeActivity {
-              @Override
-              public void onStart() {
-                  super.onStart();
-                  WebView webView = getBridge().getWebView();
-                  WebSettings settings = webView.getSettings();
-                  settings.setJavaScriptEnabled(true);
-                  settings.setDomStorageEnabled(true);
-                  settings.setAllowFileAccess(true);
-
-                  webView.setDownloadListener(new DownloadListener() {
-                      @Override
-                      public void onDownloadStart(String url, String userAgent, String contentDisposition, String mimetype, long contentLength) {
-                          try {
-                              if (url.startsWith("data:")) {
-                                  String base64Data = url.substring(url.indexOf(",") + 1);
-                                  byte[] pdfBytes = Base64.decode(base64Data, Base64.DEFAULT);
-                                  File downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
-                                  File file = new File(downloadsDir, "Pro_CV_Alkaq_" + System.currentTimeMillis() + ".pdf");
-                                  FileOutputStream fos = new FileOutputStream(file);
-                                  fos.write(pdfBytes);
-                                  fos.close();
-                                  Toast.makeText(getApplicationContext(), "تم حفظ السيرة الذاتية PDF في التنزيلات", Toast.LENGTH_LONG).show();
-                              } else {
-                                  Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
-                                  startActivity(i);
-                              }
-                          } catch (Exception e) {
-                              Toast.makeText(getApplicationContext(), "حدث خطأ أثناء حفظ الملف: " + e.getMessage(), Toast.LENGTH_LONG).show();
-                          }
-                      }
-                  });
-              }
-          }
-          EOF
-
-      - name: Build Debug APK
-        run: |
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
